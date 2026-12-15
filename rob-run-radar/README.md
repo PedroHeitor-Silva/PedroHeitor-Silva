@@ -81,13 +81,18 @@ Campos de cada servidor: ID (`EU 3627` — no jogo aparece como `EU-0 3627`), no
 |---|---|---|
 | Parser, idade, detecção, dedupe | `npm test` (Vitest, 19 testes) com página real capturada | ✅ |
 | Criptografia Web Push | Mensagem criptografada pelo nosso código e **descriptografada pela biblioteca de referência `http_ece`**; assinatura VAPID verificada com o Node crypto | ✅ |
-| Ponta a ponta do backend real | `npm run e2e`: Worker + Durable Object + SQLite rodando no `workerd` (runtime da Cloudflare), fonte simulada + serviço de push simulado que descriptografa | ✅ 20/20 verificações: sem alerta no 1º boot, alerta < 1 min com título prioritário, latência radar→push **13,4 s** (intervalo 15 s), sem duplicata, servidor listado tarde (9 min) ignorado, filtros por região, erro 503 → backoff → reconexão automática, chave VAPID estável |
+| Ponta a ponta do backend real | `npm run e2e`: Worker + Durable Object + SQLite rodando no `workerd` (runtime da Cloudflare), fonte simulada + serviço de push simulado que descriptografa | ✅ 20/20 verificações (também no GitHub Actions): sem alerta no 1º boot, alerta < 1 min com título prioritário, latência radar→push **13,4 s** (intervalo 15 s), sem duplicata, servidor listado tarde (9 min) ignorado, filtros por região, erro 503 → backoff → reconexão automática, chave VAPID estável |
 | Detecção real contra o jogo | `npm run probe` contra robrundb.com ao vivo | ver tabela abaixo |
 | UI no iPhone | Playwright emulando iPhone 15 Pro | ✅ sem erros de console |
 
 ### Latência medida ao vivo (15/12/2026)
 
-LATENCY_TABLE
+| Servidor | Tipo | Abriu (UTC) | Detectado pelo radar (UTC) | Atraso |
+|---|---|---|---|---|
+| EU 6515 · Wild Desierto | Fresh Fish | 17:54:30 ±30 s | 17:55:26 | **56 s** |
+| EU 2773 · Burning Laguna | Fresh Fish | 18:00:30 ±30 s | 18:00:46 | **16 s** |
+
+Duas detecções reais em ~15 min de medição, ambas dentro da meta de 1 min, sem nenhum alerta falso entre os 200 servidores existentes. Somando a entrega pela Apple (normalmente 1–3 s) e o intervalo de 20 s em produção, a expectativa é **~20 s a ~1,5 min** do nascimento do servidor até a notificação. Amostra pequena: rode `npm run probe` por mais tempo para ter estatística melhor.
 
 **Não testado aqui (depende do seu aparelho):** a entrega final pelo servidor da Apple até o seu iPhone. O código segue o padrão aceito pela Apple e foi validado criptograficamente, mas o teste definitivo é o botão **"Enviar notificação de teste"** no app depois de instalado.
 
