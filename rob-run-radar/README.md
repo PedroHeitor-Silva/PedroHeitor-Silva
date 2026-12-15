@@ -6,6 +6,8 @@ Detecta servidores novos (pós-WIPE) do **ROB RUN** assim que aparecem e envia *
 - App: **PWA (React + TypeScript)** instalável na Tela de Início do iPhone, tema escuro de painel de monitoramento.
 - Push: **Web Push padrão (VAPID + aes128gcm)**, o mesmo mecanismo nativo do Safari/iOS 16.4+ — sem conta paga de desenvolvedor Apple.
 
+<p align="center"><img src="docs/radar.png" width="260" alt="Radar"> <img src="docs/historico.png" width="260" alt="Histórico"> <img src="docs/notificacoes.png" width="260" alt="Notificações"></p>
+
 > Projeto não oficial, sem vínculo com a Kefir. Dados de servidores: [ROB RUN Database](https://robrundb.com/servers) (crédito exigido pelos termos do site, exibido no app).
 
 ---
