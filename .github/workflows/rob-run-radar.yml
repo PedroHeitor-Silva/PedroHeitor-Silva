@@ -1,0 +1,46 @@
+name: ROB RUN Radar — testes e deploy
+
+on:
+  push:
+    paths: ["rob-run-radar/**", ".github/workflows/rob-run-radar.yml"]
+  pull_request:
+    paths: ["rob-run-radar/**"]
+  # Botão "Run workflow" no GitHub (funciona pelo navegador do celular)
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Publicar na Cloudflare?"
+        type: boolean
+        default: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: rob-run-radar } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: rob-run-radar/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Teste ponta a ponta (worker real + fonte e push simulados)
+        run: npm run e2e
+        env: { WRANGLER_SEND_METRICS: "false" }
+
+  deploy:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: rob-run-radar } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: rob-run-radar/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - name: Deploy (Cloudflare Workers)
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -1,0 +1,37 @@
+{
+  "name": "rob-run-radar",
+  "version": "1.0.0",
+  "description": "Detecta servidores novos (wipes) do ROB RUN e envia push para o iPhone",
+  "scripts": {
+    "dev": "vite",
+    "dev:worker": "wrangler dev",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "vapid": "tsx scripts/gen-vapid.ts",
+    "probe": "tsx scripts/probe.ts",
+    "e2e": "npm run build && node scripts/e2e-local.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "http_ece": "^1.2.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
+  },
+  "private": true,
+  "type": "module"
+}
