@@ -173,7 +173,8 @@ try {
     const lat = (p.at - addedAt) / 1000;
     check(lat <= 16, `latência radar → push: ${lat.toFixed(1)} s (intervalo de varredura 15 s)`);
     check(p.payload.title === "🚨 NOVO SERVIDOR (< 1 MIN)!", `título prioritário: "${p.payload.title}"`);
-    check(/Servidor: EU 4242 · Coastal Test/.test(p.payload.body) && /Idade: 00:[2-4]\d/.test(p.payload.body), `corpo: ${JSON.stringify(p.payload.body)}`);
+    // idade real ≈ 20–35 s; a fonte dá a abertura com resolução de 1 min (±30 s)
+    check(/Servidor: EU 4242 · Coastal Test/.test(p.payload.body) && /Idade: (00:[0-5]\d|01:[0-2]\d)/.test(p.payload.body), `corpo: ${JSON.stringify(p.payload.body)}`);
     check(p.headers.urgency === "high" && p.headers["content-encoding"] === "aes128gcm" && p.headers.authorization?.endsWith(`k=${vk1}`), "cabeçalhos Web Push (Urgency high, aes128gcm, VAPID)");
   }
 
