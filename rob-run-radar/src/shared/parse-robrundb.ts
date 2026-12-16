@@ -22,6 +22,8 @@ const BLOCK_KINDS: Array<{ region: Region; kind: Kind }> = [
 ];
 
 const HEADER_RE = /^(.+?)(New)?(EU|US) (\d{1,6})([A-Z][A-Za-z ]*)?$/;
+// Layout v2 (16/12/2026): tudo numa linha → "Lone TierraNew**21m**EU 5453Fullwipes Dec 23, 12:55 PM"
+const ONE_LINE_RE = /^(.+?)(New)?\*\*([^*]+)\*\*(EU|US) (\d{1,6})([A-Z][A-Za-z ]*?)?wipes ([A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M)\s*$/;
 const DETAIL_RE = /\*\*([^*]+)\*\*wipes ([A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M)\s*$/;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -94,6 +96,18 @@ export function parseRobRunDbMarkdown(md: string, now: number): ServerObservatio
       continue;
     }
     if (line.startsWith("## ") || line.startsWith("* ")) continue;
+    const one = ONE_LINE_RE.exec(line);
+    if (one) {
+      if (block >= BLOCK_KINDS.length) break;
+      const region = one[4].toLowerCase() as Region;
+      const expected = BLOCK_KINDS[block];
+      if (region !== expected.region) throw new ParseError(`Bloco ${block} deveria ser ${expected.region} mas contém ${region} ${one[5]} — layout da página mudou`);
+      const est = estimateStartedAt(one[3], one[7], now);
+      if (!est) continue;
+      sawListHeader = true;
+      out.push({ region, kind: expected.kind, id: Number(one[5]), name: one[1].trim(), startedAt: est.startedAt, startedAtUncertaintyMs: est.uncertaintyMs, population: one[6]?.trim() || null });
+      continue;
+    }
     const h = HEADER_RE.exec(line);
     if (!h) continue;
     // a linha de detalhe é a próxima não vazia

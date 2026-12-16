@@ -56,6 +56,8 @@ export default {
       }
       case "GET /api/notifications":
         return json(await r.history(Math.min(200, Number(url.searchParams.get("limit") ?? 100))));
+      case "GET /api/debug/source":
+        return new Response(await r.sourceSample(), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
       case "GET /api/vapid":
         return json({ publicKey: await r.vapidPublicKey(url.origin) });
       case "POST /api/subscriptions": {

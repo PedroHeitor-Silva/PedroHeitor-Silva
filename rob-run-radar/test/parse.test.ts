@@ -78,3 +78,19 @@ describe("parseRobRunDbMarkdown", () => {
     expect(() => parseRobRunDbMarkdown("<html>Just a moment...</html>", NOW)).toThrow(ParseError);
   });
 });
+
+describe("layout v2 (16/12/2026, uma linha por servidor)", () => {
+  const md2 = readFileSync(new URL("./fixtures/robrundb-servers-v2.md", import.meta.url), "utf8");
+  const now2 = Date.parse("2026-12-16T13:21:30Z"); // captura feita ~13:21 UTC
+  const s2 = parseRobRunDbMarkdown(md2, now2);
+  it("lê os 4 blocos com 60 servidores cada", () => {
+    const count = (r: string, k: string) => s2.filter((s) => s.region === r && s.kind === k).length;
+    expect([count("eu", "first"), count("eu", "veterans"), count("us", "first"), count("us", "veterans")]).toEqual([60, 60, 60, 60]);
+  });
+  it("extrai nome, id, lotação e abertura", () => {
+    const x = s2.find((s) => s.id === 5453)!;
+    expect(x).toMatchObject({ region: "eu", kind: "first", name: "Lone Tierra", population: "Large" });
+    expect(Math.abs(x.startedAt - Date.parse("2026-12-16T12:55:30Z"))).toBeLessThanOrEqual(30_000);
+    expect(s2.find((s) => s.id === 6515)).toMatchObject({ name: "Wild Desierto", population: "Medium" });
+  });
+});

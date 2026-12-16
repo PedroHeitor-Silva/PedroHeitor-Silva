@@ -117,6 +117,8 @@ export class Radar extends DurableObject<Env> {
       const n = Number(this.meta("consecutive_errors") ?? 0) + 1;
       this.setMeta("consecutive_errors", n);
       this.setMeta("last_error", `${new Date().toISOString()} ${(e as Error).message}`.slice(0, 500));
+      const sample = (e as { sample?: string }).sample;
+      if (sample) this.setMeta("last_source_sample", sample);
       next = Math.min(MAX_BACKOFF_MS, this.intervalMs * 2 ** Math.min(n - 1, 5));
       console.error("poll falhou", n, (e as Error).message);
     } finally {
@@ -243,6 +245,10 @@ export class Radar extends DurableObject<Env> {
       subscriptions: Number(this.sql.exec("SELECT COUNT(*) AS n FROM subscriptions").one().n),
       newMaxAgeMs: this.newMaxAgeMs,
     };
+  }
+
+  async sourceSample(): Promise<string> {
+    return this.meta("last_source_sample") ?? "(sem amostra)";
   }
 
   async listServers(maxAgeMs: number, limit: number): Promise<TrackedServer[]> {

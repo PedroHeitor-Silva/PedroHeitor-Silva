@@ -33,7 +33,12 @@ export async function fetchSnapshot(source: SourceName, fetchImpl: typeof fetch 
       const ct = res.headers.get("content-type") ?? "";
       const text = await res.text();
       if (!ct.includes("markdown")) throw new Error(`Resposta não é markdown (${ct || "sem content-type"})`);
-      return { source, fetchedAt, servers: parseRobRunDbMarkdown(text, fetchedAt) };
+      try {
+        return { source, fetchedAt, servers: parseRobRunDbMarkdown(text, fetchedAt) };
+      } catch (e) {
+        // guarda um trecho da resposta para diagnóstico (/api/debug/source)
+        throw Object.assign(e as Error, { sample: `HTTP ${res.status} ${ct}\n${text.length} bytes\n---\n${text.slice(0, 100_000)}` });
+      }
     }
     return { source, fetchedAt, servers: parseRobRunDbLatest((await res.json()) as RobRunDbLatest) };
   } catch (e) {
