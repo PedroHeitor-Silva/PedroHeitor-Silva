@@ -65,19 +65,11 @@ export interface RadarStatus {
 
 export interface SubscriptionPrefs {
   enabled: boolean;
+  /** Idioma das notificações deste aparelho. */
+  lang?: "pt" | "en" | "es";
   regions: Region[];
   kinds: Kind[];
 }
-
-export const KIND_LABEL: Record<Kind, string> = {
-  first: "Estreantes (Fresh Fish)",
-  veterans: "Veteranos (Seasoned)",
-};
-
-export const REGION_LABEL: Record<Region, string> = {
-  eu: "Europa",
-  us: "América do Norte (East US)",
-};
 
 export function serverCode(s: { region: Region; id: number }): string {
   return `${s.region.toUpperCase()} ${s.id}`;

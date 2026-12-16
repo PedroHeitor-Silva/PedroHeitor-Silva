@@ -1,11 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { formatAge } from "../shared/detect";
-import { KIND_LABEL, REGION_LABEL, serverCode, type Kind, type NotificationRecord, type RadarStatus, type Region, type SubscriptionPrefs, type TrackedServer } from "../shared/types";
+import { CREATOR, DICT, detectLang, isLang, LANGS, type Lang } from "../shared/i18n";
+import { serverCode, type Kind, type NotificationRecord, type RadarStatus, type Region, type SubscriptionPrefs, type TrackedServer } from "../shared/types";
 import { api } from "./api";
 import { currentSubscription, disablePush, enablePush, isIOS, pushSupport, registerSW } from "./push";
 
 const REFRESH_MS = 5000;
 const DEFAULT_PREFS: SubscriptionPrefs = { enabled: true, regions: ["eu", "us"], kinds: ["first", "veterans"] };
+const LANG_KEY = "rr-radar-lang";
+
+const LangCtx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: "pt", setLang: () => undefined });
+const useT = () => DICT[useContext(LangCtx).lang];
+
+function initialLang(): Lang {
+  const saved = localStorage.getItem(LANG_KEY);
+  return isLang(saved) ? saved : detectLang(navigator.language);
+}
 
 function useNow(ms = 1000) {
   const [now, setNow] = useState(Date.now());
@@ -16,19 +26,54 @@ function useNow(ms = 1000) {
   return now;
 }
 
-function ago(ts: number | null, now: number): string {
+function ago(ts: number | null, now: number, t: (typeof DICT)[Lang]): string {
   if (!ts) return "—";
   const s = Math.max(0, Math.round((now - ts) / 1000));
-  if (s < 60) return `há ${s}s`;
-  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
-  return `há ${Math.floor(s / 3600)} h`;
+  if (s < 60) return t.ago(`${s}s`);
+  if (s < 3600) return t.ago(`${Math.floor(s / 60)} min`);
+  return t.ago(`${Math.floor(s / 3600)} h`);
 }
 
-function hhmm(ts: number): string {
-  return new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const LOCALE: Record<Lang, string> = { pt: "pt-BR", en: "en-US", es: "es-ES" };
+function hhmm(ts: number, lang: Lang): string {
+  return new Date(ts).toLocaleTimeString(LOCALE[lang], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 export default function App() {
+  const [lang, setLangState] = useState<Lang>(initialLang);
+  const setLang = (l: Lang) => {
+    localStorage.setItem(LANG_KEY, l);
+    document.documentElement.lang = LOCALE[l];
+    setLangState(l);
+  };
+  useEffect(() => {
+    document.documentElement.lang = LOCALE[lang];
+  }, [lang]);
+  return (
+    <LangCtx.Provider value={{ lang, setLang }}>
+      <Dashboard />
+    </LangCtx.Provider>
+  );
+}
+
+function LangSelect() {
+  const { lang, setLang } = useContext(LangCtx);
+  const t = useT();
+  return (
+    <label className="lang">
+      <span aria-hidden>🌐</span>
+      <select aria-label={t.language} value={lang} onChange={(e) => isLang(e.target.value) && setLang(e.target.value)}>
+        {LANGS.map((l) => (
+          <option key={l.code} value={l.code}>{l.label}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function Dashboard() {
+  const t = useT();
+  const { lang } = useContext(LangCtx);
   const now = useNow();
   const [status, setStatus] = useState<RadarStatus | null>(null);
   const [servers, setServers] = useState<TrackedServer[]>([]);
@@ -94,35 +139,38 @@ export default function App() {
           </div>
           <div>
             <h1>ROB RUN RADAR</h1>
-            <p className="sub">Monitor de servidores novos</p>
+            <p className="sub">{t.subtitle}</p>
           </div>
         </div>
-        <StatusPill status={status} netError={netError} />
+        <div className="top-right">
+          <StatusPill status={status} netError={netError} />
+          <LangSelect />
+        </div>
       </header>
 
       <section className="meta-row">
-        <span>Última leitura: <b>{ago(status?.lastSuccessAt ?? null, now)}</b></span>
-        <span>Intervalo: <b>{status ? status.pollIntervalMs / 1000 : "—"}s</b></span>
+        <span>{t.lastRead}: <b>{ago(status?.lastSuccessAt ?? null, now, t)}</b></span>
+        <span>{t.interval}: <b>{status ? status.pollIntervalMs / 1000 : "—"}s</b></span>
       </section>
-      {status?.consecutiveErrors ? <div className="warn">⚠ Fonte com erro ({status.consecutiveErrors}x): {status.lastError}</div> : null}
-      {netError && <div className="warn">⚠ Sem conexão com o backend: {netError}</div>}
+      {status?.consecutiveErrors ? <div className="warn">⚠ {t.sourceError} ({status.consecutiveErrors}x): {status.lastError}</div> : null}
+      {netError && <div className="warn">⚠ {t.noBackend}: {netError}</div>}
 
       <section className="tiles">
-        <Tile label="Na fonte agora" value={status?.serversInLastSnapshot ?? "—"} />
-        <Tile label="Novos (≤ 5 min)" value={fresh.length} accent={fresh.length > 0} />
-        <Tile label="Abertos na última hora" value={lastHour.length} />
-        <Tile label="Alertas 24 h" value={detections24h} />
+        <Tile label={t.tileSource} value={status?.serversInLastSnapshot ?? "—"} />
+        <Tile label={t.tileNew} value={fresh.length} accent={fresh.length > 0} />
+        <Tile label={t.tileHour} value={lastHour.length} />
+        <Tile label={t.tileAlerts} value={detections24h} />
       </section>
 
       <nav className="tabs">
-        <button className={tab === "radar" ? "on" : ""} onClick={() => setTab("radar")}>Radar</button>
-        <button className={tab === "history" ? "on" : ""} onClick={() => setTab("history")}>Histórico</button>
-        <button className={tab === "settings" ? "on" : ""} onClick={() => setTab("settings")}>Notificações</button>
+        <button className={tab === "radar" ? "on" : ""} onClick={() => setTab("radar")}>{t.tabRadar}</button>
+        <button className={tab === "history" ? "on" : ""} onClick={() => setTab("history")}>{t.tabHistory}</button>
+        <button className={tab === "settings" ? "on" : ""} onClick={() => setTab("settings")}>{t.tabNotif}</button>
       </nav>
 
       {tab === "radar" && (
         <section className="list">
-          {lastHour.length === 0 && <div className="empty">Nenhum servidor aberto na última hora. O radar continua varrendo…</div>}
+          {lastHour.length === 0 && <div className="empty">{t.emptyRadar}</div>}
           {lastHour.map((s) => {
             const age = now - s.startedAt;
             const cls = age < 60_000 ? "card hot" : age <= 5 * 60_000 ? "card new" : "card";
@@ -136,26 +184,23 @@ export default function App() {
                   </div>
                   <div className="age">
                     <span className="age-val">{formatAge(age)}</span>
-                    <span className="age-lbl">{age < 60_000 ? "ACABOU DE NASCER" : age <= 5 * 60_000 ? "NOVO" : "idade"}</span>
+                    <span className="age-lbl">{age < 60_000 ? t.justBorn : age <= 5 * 60_000 ? t.isNew : t.age}</span>
                   </div>
                 </div>
                 <div className="chips">
-                  <span className="chip">{REGION_LABEL[s.region]}</span>
-                  <span className="chip">{KIND_LABEL[s.kind]}</span>
-                  {s.population && <span className="chip">Lotação: {s.population}</span>}
-                  <span className="chip dim">detectado {hhmm(s.firstSeenAt)}</span>
+                  <span className="chip">{t.region[s.region]}</span>
+                  <span className="chip">{t.kind[s.kind]}</span>
+                  {s.population && <span className="chip">{t.population}: {s.population}</span>}
+                  <span className="chip dim">{t.detectedAt} {hhmm(s.firstSeenAt, lang)}</span>
                 </div>
                 <div className="actions">
-                  <button className="btn primary" onClick={() => copy(s)}>{copied === k ? "✓ Copiado" : `Copiar ID ${s.id}`}</button>
-                  {!isIOS() && <a className="btn" href="steam://rungameid/4262460">Abrir ROB RUN</a>}
+                  <button className="btn primary" onClick={() => copy(s)}>{copied === k ? t.copied : `${t.copyId} ${s.id}`}</button>
+                  {!isIOS() && <a className="btn" href="steam://rungameid/4262460">{t.openGame}</a>}
                 </div>
               </article>
             );
           })}
-          <p className="hint">
-            Para entrar: no ROB RUN abra a <b>Seleção de Estado</b> (State Selection) e busque o ID. O jogo não oferece link oficial para entrar
-            direto num servidor.
-          </p>
+          <p className="hint">{t.howToJoin}</p>
         </section>
       )}
 
@@ -163,19 +208,22 @@ export default function App() {
       {tab === "settings" && <Settings />}
 
       <footer className="foot">
-        Dados: <a href="https://robrundb.com/servers" target="_blank" rel="noreferrer">ROB RUN Database</a> (lido do jogo a cada ~1 min). Projeto
-        não oficial, sem vínculo com a Kefir.
+        {t.footerData}: <a href="https://robrundb.com/servers" target="_blank" rel="noreferrer">ROB RUN Database</a> {t.footerRest}
       </footer>
+      <div className="creator">
+        {t.createdBy} <b>{CREATOR}</b>
+      </div>
     </div>
   );
 }
 
 function StatusPill({ status, netError }: { status: RadarStatus | null; netError: string | null }) {
+  const t = useT();
   const active = !!status?.active && !netError;
   return (
     <div className={`pill ${active ? "ok" : "bad"}`}>
       <span className="dot" />
-      {active ? "ATIVO" : "INATIVO"}
+      {active ? t.active : t.inactive}
     </div>
   );
 }
@@ -190,7 +238,9 @@ function Tile({ label, value, accent }: { label: string; value: number | string;
 }
 
 function History({ items, now }: { items: NotificationRecord[]; now: number }) {
-  if (!items.length) return <section className="list"><div className="empty">Nenhuma notificação enviada ainda.</div></section>;
+  const t = useT();
+  const { lang } = useContext(LangCtx);
+  if (!items.length) return <section className="list"><div className="empty">{t.emptyHistory}</div></section>;
   return (
     <section className="list">
       {items.map((h) => (
@@ -198,12 +248,12 @@ function History({ items, now }: { items: NotificationRecord[]; now: number }) {
           <div className="hist-main">
             <b>{serverCode(h)}</b> · {h.name}
             <div className="hist-sub">
-              {REGION_LABEL[h.region]} · {KIND_LABEL[h.kind]} · idade na detecção {formatAge(h.ageAtDetectionMs)}
+              {t.region[h.region]} · {t.kind[h.kind]} · {t.ageAtDetection} {formatAge(h.ageAtDetectionMs)}
             </div>
           </div>
           <div className="hist-side">
-            <div>{hhmm(h.detectedAt)}</div>
-            <div className="hist-sub">{ago(h.detectedAt, now)} · {h.sentTo}✓{h.failed ? ` ${h.failed}✗` : ""}</div>
+            <div>{hhmm(h.detectedAt, lang)}</div>
+            <div className="hist-sub">{ago(h.detectedAt, now, t)} · {h.sentTo}✓{h.failed ? ` ${h.failed}✗` : ""}</div>
           </div>
         </div>
       ))}
@@ -212,6 +262,8 @@ function History({ items, now }: { items: NotificationRecord[]; now: number }) {
 }
 
 function Settings() {
+  const t = useT();
+  const { lang } = useContext(LangCtx);
   const support = pushSupport();
   const [sub, setSub] = useState<PushSubscription | null>(null);
   const [prefs, setPrefs] = useState<SubscriptionPrefs>(DEFAULT_PREFS);
@@ -236,7 +288,7 @@ function Settings() {
     try {
       await fn();
     } catch (e) {
-      setMsg(`Erro: ${(e as Error).message}`);
+      setMsg(`${t.error}: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
@@ -248,31 +300,37 @@ function Settings() {
       if (sub) await api.subscribe(sub.toJSON() as PushSubscriptionJSON, p);
     });
 
+  // o idioma das notificações acompanha o idioma escolhido no app
+  useEffect(() => {
+    if (sub && prefs.lang !== lang) save({ ...prefs, lang });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, sub]);
+
   const toggle = <T extends Region | Kind>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
   if (support === "needs-install")
     return (
       <section className="panel">
-        <h2>Instale o app primeiro</h2>
+        <h2>{t.installTitle}</h2>
         <ol className="steps">
-          <li>No Safari, toque em <b>Compartilhar</b> (quadrado com seta).</li>
-          <li>Escolha <b>Adicionar à Tela de Início</b>.</li>
-          <li>Abra o <b>RR Radar</b> pelo ícone e volte a esta aba.</li>
+          <li>{t.install1}</li>
+          <li>{t.install2}</li>
+          <li>{t.install3}</li>
         </ol>
-        <p className="hint">O iOS (16.4 ou mais novo) só permite notificações push para sites instalados na Tela de Início.</p>
+        <p className="hint">{t.installHint}</p>
       </section>
     );
-  if (support === "unsupported") return <section className="panel"><p>Este navegador não suporta notificações push.</p></section>;
+  if (support === "unsupported") return <section className="panel"><p>{t.unsupported}</p></section>;
 
   return (
     <section className="panel">
       <div className="row">
         <div>
-          <h2>Notificações neste aparelho</h2>
-          <p className="hint">{sub ? (prefs.enabled ? "Ligadas" : "Pausadas") : "Desligadas"}</p>
+          <h2>{t.notifThisDevice}</h2>
+          <p className="hint">{sub ? (prefs.enabled ? t.on : t.paused) : t.off}</p>
         </div>
         {!sub ? (
-          <button className="btn primary" disabled={busy} onClick={() => run(async () => setSub(await enablePush(prefs)))}>Ativar</button>
+          <button className="btn primary" disabled={busy} onClick={() => run(async () => setSub(await enablePush({ ...prefs, lang }, t.permissionDenied)))}>{t.enable}</button>
         ) : (
           <label className="switch">
             <input type="checkbox" checked={prefs.enabled} disabled={busy} onChange={(e) => save({ ...prefs, enabled: e.target.checked })} />
@@ -283,37 +341,34 @@ function Settings() {
 
       {sub && (
         <>
-          <h3>Regiões</h3>
+          <h3>{t.regions}</h3>
           <div className="chips">
             {(["eu", "us"] as Region[]).map((r) => (
               <button key={r} className={`chip toggle ${prefs.regions.includes(r) ? "on" : ""}`} onClick={() => save({ ...prefs, regions: toggle(prefs.regions, r) })}>
-                {REGION_LABEL[r]}
+                {t.region[r]}
               </button>
             ))}
           </div>
-          <h3>Tipo de servidor</h3>
+          <h3>{t.serverType}</h3>
           <div className="chips">
             {(["first", "veterans"] as Kind[]).map((k) => (
               <button key={k} className={`chip toggle ${prefs.kinds.includes(k) ? "on" : ""}`} onClick={() => save({ ...prefs, kinds: toggle(prefs.kinds, k) })}>
-                {KIND_LABEL[k]}
+                {t.kind[k]}
               </button>
             ))}
           </div>
           <div className="actions">
-            <button className="btn" disabled={busy} onClick={() => run(async () => { const r = await api.test(sub.endpoint); setMsg(r.ok ? "Teste enviado — deve chegar em segundos." : `Falhou (${r.status})`); })}>
-              Enviar notificação de teste
+            <button className="btn" disabled={busy} onClick={() => run(async () => { const r = await api.test(sub.endpoint); setMsg(r.ok ? t.testSent : `${t.failed} (${r.status})`); })}>
+              {t.sendTest}
             </button>
             <button className="btn danger" disabled={busy} onClick={() => run(async () => { await disablePush(); setSub(null); })}>
-              Remover este aparelho
+              {t.removeDevice}
             </button>
           </div>
         </>
       )}
       {msg && <p className="hint">{msg}</p>}
-      <p className="hint">
-        Alerta quando um servidor com até 5 min de vida aparece. Menos de 1 min = alerta prioritário. Dica: em Ajustes → Notificações → RR Radar, ative
-        “Na Tela Bloqueada” e “Banners”, e permita o app no Modo Foco que você usa ao jogar.
-      </p>
+      <p className="hint">{t.notifHint}</p>
     </section>
   );
 }

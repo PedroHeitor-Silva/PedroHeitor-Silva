@@ -37,9 +37,9 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
 }
 
 /** Deve ser chamada a partir de um toque do usuário (exigência do iOS). */
-export async function enablePush(prefs: SubscriptionPrefs): Promise<PushSubscription> {
+export async function enablePush(prefs: SubscriptionPrefs, deniedMsg: string): Promise<PushSubscription> {
   const permission = await Notification.requestPermission();
-  if (permission !== "granted") throw new Error("Permissão de notificação negada. Ative em Ajustes → Notificações → RR Radar.");
+  if (permission !== "granted") throw new Error(deniedMsg);
   const reg = (await registerSW()) ?? (await navigator.serviceWorker.ready);
   await navigator.serviceWorker.ready;
   const { publicKey } = await api.vapid();

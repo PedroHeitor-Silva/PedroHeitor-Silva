@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { diffSnapshot, formatAge, type Detection } from "../shared/detect";
-import { KIND_LABEL, REGION_LABEL, serverCode, type Kind, type NotificationRecord, type RadarStatus, type Region, type SubscriptionPrefs, type TrackedServer } from "../shared/types";
+import { DICT, isLang, type Lang } from "../shared/i18n";
+import { serverCode, type Kind, type NotificationRecord, type RadarStatus, type Region, type SubscriptionPrefs, type TrackedServer } from "../shared/types";
 import { generateVapidKeys, sendWebPush, type PushSubscriptionJSON, type VapidKeys } from "./push/webpush";
 import { fetchSnapshot, SOURCE_INFO, type SourceName } from "./sources";
 
@@ -165,17 +166,18 @@ export class Radar extends DurableObject<Env> {
   }
 
   // ---------- push ----------
-  private payloadFor(d: Detection, now: number) {
+  private payloadFor(d: Detection, now: number, lang: Lang) {
+    const t = DICT[lang];
     const s = d.server;
     const age = formatAge(now - s.startedAt);
     const critical = d.priority === "critical";
     return {
-      title: critical ? "🚨 NOVO SERVIDOR (< 1 MIN)!" : "🚨 NOVO SERVIDOR DETECTADO!",
+      title: critical ? t.pushTitleCritical : t.pushTitle,
       body: [
-        `Servidor: ${serverCode(s)} · ${s.name}`,
-        `Região: ${REGION_LABEL[s.region]} · ${KIND_LABEL[s.kind]}`,
-        `Idade: ${age}`,
-        `Status: Aberto${s.population ? ` (lotação: ${s.population})` : ""}`,
+        `${t.pushServer}: ${serverCode(s)} · ${s.name}`,
+        `${t.pushRegion}: ${t.region[s.region]} · ${t.kind[s.kind]}`,
+        `${t.pushAge}: ${age}`,
+        `${t.pushStatus}${s.population ? ` (${t.pushPopulation}: ${s.population})` : ""}`,
       ].join("\n"),
       tag: `server-${s.region}-${s.id}`,
       url: `/?server=${s.region}-${s.id}`,
@@ -198,12 +200,12 @@ export class Radar extends DurableObject<Env> {
         "INSERT INTO notifications (nkey, key, region, kind, id, name, population, started_at, detected_at, age_ms, priority) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         nkey, s.key, s.region, s.kind, s.id, s.name, s.population, s.startedAt, now, d.ageMs, d.priority,
       );
-      const payload = this.payloadFor(d, now);
       const targets = subs.filter((r) => matches(parsePrefs(r.prefs as string), s.region, s.kind));
       const results = await Promise.allSettled(
-        targets.map((r) =>
-          sendWebPush(toSub(r), payload, vapid, { urgency: "high", ttlSeconds: d.priority === "critical" ? 300 : 600, topic: payload.tag }).then((res) => ({ r, res })),
-        ),
+        targets.map((r) => {
+          const payload = this.payloadFor(d, now, parsePrefs(r.prefs as string).lang ?? "pt");
+          return sendWebPush(toSub(r), payload, vapid, { urgency: "high", ttlSeconds: d.priority === "critical" ? 300 : 600, topic: payload.tag }).then((res) => ({ r, res }));
+        }),
       );
       let ok = 0, failed = 0;
       for (const x of results) {
@@ -286,11 +288,12 @@ export class Radar extends DurableObject<Env> {
     const last = this.testRate.get(endpoint) ?? 0;
     if (Date.now() - last < 10_000) return { ok: false, error: "aguarde 10 s entre testes" };
     this.testRate.set(endpoint, Date.now());
-    const r = this.sql.exec("SELECT endpoint, p256dh, auth FROM subscriptions WHERE endpoint = ?", endpoint).toArray()[0];
+    const r = this.sql.exec("SELECT endpoint, p256dh, auth, prefs FROM subscriptions WHERE endpoint = ?", endpoint).toArray()[0];
     if (!r) return { ok: false, error: "dispositivo não inscrito" };
+    const t = DICT[parsePrefs(r.prefs as string).lang ?? "pt"];
     const res = await sendWebPush(
       toSub(r),
-      { title: "✅ Teste do ROB RUN Radar", body: `Notificações funcionando.\nEnviado às ${new Date().toISOString().slice(11, 19)} UTC`, tag: "test", url: "/" },
+      { title: t.testTitle, body: `${t.testBody}\n${t.testSentAt} ${new Date().toISOString().slice(11, 19)} UTC`, tag: "test", url: "/" },
       await this.vapid(),
       { urgency: "high", ttlSeconds: 120 },
     );
@@ -327,7 +330,7 @@ export function validSub(s: unknown, allowInsecureLocal = false): s is PushSubsc
 export function normalizePrefs(p?: Partial<SubscriptionPrefs>): SubscriptionPrefs {
   const regions = (p?.regions ?? DEFAULT_PREFS.regions).filter((r): r is Region => r === "eu" || r === "us");
   const kinds = (p?.kinds ?? DEFAULT_PREFS.kinds).filter((k): k is Kind => k === "first" || k === "veterans");
-  return { enabled: p?.enabled ?? true, regions, kinds };
+  return { enabled: p?.enabled ?? true, regions, kinds, lang: isLang(p?.lang) ? p.lang : "pt" };
 }
 function parsePrefs(s: string): SubscriptionPrefs {
   try {
