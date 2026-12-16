@@ -3,11 +3,7 @@
   "name": "rob-run-radar",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "assets": {
-    "directory": "./dist",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
-  },
+  // A PWA (dist/) é embutida no Worker por scripts/embed-assets.mjs (npm run build).
   "durable_objects": {
     "bindings": [{ "name": "RADAR", "class_name": "Radar" }]
   },

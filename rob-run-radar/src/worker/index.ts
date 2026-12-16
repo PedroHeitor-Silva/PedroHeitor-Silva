@@ -1,9 +1,28 @@
+import { ASSETS } from "./embedded-assets";
 import { Radar, type Env } from "./radar";
 
 export { Radar };
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+
+function serveStatic(pathname: string): Response {
+  // SPA: caminho desconhecido → index.html
+  const key = pathname === "/" || !(pathname in ASSETS) ? "/index.html" : pathname;
+  const a = ASSETS[key];
+  if (!a) return new Response("not found", { status: 404 });
+  const bin = atob(a.b64);
+  const body = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) body[i] = bin.charCodeAt(i);
+  const immutable = key.startsWith("/assets/");
+  return new Response(body, {
+    headers: {
+      "content-type": a.type,
+      "cache-control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
+      ...(key === "/sw.js" ? { "service-worker-allowed": "/" } : {}),
+    },
+  });
+}
 
 function radar(env: Env) {
   return env.RADAR.get(env.RADAR.idFromName("main"));
@@ -21,7 +40,7 @@ async function readJson<T>(req: Request): Promise<T | null> {
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
-    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
+    if (!url.pathname.startsWith("/api/")) return serveStatic(url.pathname);
 
     const r = radar(env);
     // qualquer acesso à API também garante que o loop esteja vivo

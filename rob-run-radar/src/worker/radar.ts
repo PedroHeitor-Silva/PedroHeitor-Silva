@@ -6,7 +6,6 @@ import { fetchSnapshot, SOURCE_INFO, type SourceName } from "./sources";
 
 export interface Env {
   RADAR: DurableObjectNamespace<Radar>;
-  ASSETS: Fetcher;
   /** Opcionais: se ausentes, o radar gera um par VAPID no 1º uso e guarda no próprio Durable Object. */
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
