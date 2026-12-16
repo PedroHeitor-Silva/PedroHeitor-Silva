@@ -10,6 +10,13 @@ export const LANGS: Array<{ code: Lang; label: string }> = [
 export const CREATOR = "Pedro Heitor";
 
 const pt = {
+  refresh: "Atualizar",
+  refreshing: "Atualizando…",
+  refreshed: "Atualizado",
+  newVersion: "Nova versão do app — recarregando…",
+  filterTitle: "Filtro",
+  filterHint: "O filtro vale para a lista e para as notificações deste aparelho. Fica salvo só neste aparelho.",
+  syncing: "Salvando filtro…",
   subtitle: "Monitor de servidores novos",
   active: "ATIVO",
   inactive: "INATIVO",
@@ -79,6 +86,13 @@ const pt = {
 type Dict = typeof pt;
 
 const en: Dict = {
+  refresh: "Refresh",
+  refreshing: "Refreshing…",
+  refreshed: "Up to date",
+  newVersion: "New app version — reloading…",
+  filterTitle: "Filter",
+  filterHint: "The filter applies to the list and to this device's notifications. It is saved on this device only.",
+  syncing: "Saving filter…",
   subtitle: "New server monitor",
   active: "ACTIVE",
   inactive: "INACTIVE",
@@ -145,6 +159,13 @@ const en: Dict = {
 };
 
 const es: Dict = {
+  refresh: "Actualizar",
+  refreshing: "Actualizando…",
+  refreshed: "Actualizado",
+  newVersion: "Nueva versión de la app — recargando…",
+  filterTitle: "Filtro",
+  filterHint: "El filtro se aplica a la lista y a las notificaciones de este dispositivo. Se guarda solo en este dispositivo.",
+  syncing: "Guardando filtro…",
   subtitle: "Monitor de servidores nuevos",
   active: "ACTIVO",
   inactive: "INACTIVO",
